@@ -133,3 +133,23 @@
     is(ls, state, phi_0, dϕ_0_rand, df)
     @test is.dϕ_0_previous[] == dϕ_0_rand
 end
+
+@testset "InitialHagerZhang uses configured seed on restart" begin
+    f(x) = dot(x, x)
+    g!(g, x) = (g .= 2 .* x)
+    x = [1.0]
+    df = NLSolversBase.OnceDifferentiable(f, g!, x)
+    fx, gx = NLSolversBase.value_gradient!(df, x)
+    gx = copy(gx)
+    guess = InitialHagerZhang(; α0 = 0.125, quadstep = false)
+    ls = HagerZhang()
+    for seed in (1.0, eps(Float64)/8)
+        state = StateDummy(seed, x, fx, gx, similar(x), NaN, -gx)
+        alpha = guess(ls, state, fx, -dot(gx, gx), df)
+        @test alpha == 0.25
+        @test first(ls(df, x, state.s, alpha, state.x_ls, fx, -dot(gx, gx))) > 0
+        @test f(state.x_ls) < fx
+    end
+    state = StateDummy(0.25, x, fx, gx, similar(x), 2.0, -gx)
+    @test guess(ls, state, fx, -dot(gx, gx), df) == 0.5
+end
