@@ -194,7 +194,8 @@ end
 function (is::InitialHagerZhang)(ls::Tls, state, phi_0, dphi_0, df) where Tls
     # phi_0 is (or should be) equal to NLSolversBase.value(df, state.x) and `state.f_x`
     @assert !hasproperty(state, :f_x) || phi_0 == state.f_x
-    if isnan(state.f_x_previous) && isnan(is.α0)
+    first_iteration = isnan(state.f_x_previous)
+    if first_iteration && isnan(is.α0)
         # If we're at the first iteration (f_x_previous is NaN)
         # and the user has not provided an initial step size (is.α0 is NaN),
         # then we
@@ -218,7 +219,8 @@ function (is::InitialHagerZhang)(ls::Tls, state, phi_0, dphi_0, df) where Tls
             mayterminate = Ref{Bool}(false)
         end
         T = eltype(state.alpha)
-        state.alpha = _hzI12(state.alpha, df, state.x, state.s, state.x_ls, phi_0, dphi_0,
+        seed = first_iteration ? T(is.α0) : state.alpha
+        state.alpha = _hzI12(seed, df, state.x, state.s, state.x_ls, phi_0, dphi_0,
                    is.ψ1, is.ψ2, is.ψ3, T(is.αmax), is.verbose, is.quadstep, mayterminate)
     end
     return state.alpha
